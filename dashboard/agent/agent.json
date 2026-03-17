@@ -1,0 +1,8 @@
+{
+  "label":        "ogt-openclaw-ec2",
+  "type":         "openclaw",
+  "port":         9090,
+  "token":        "",
+  "service_name": "openclaw-gateway.service",
+  "gateway_url":  "http://localhost:18789"
+}

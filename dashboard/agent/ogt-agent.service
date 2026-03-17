@@ -1,0 +1,27 @@
+[Unit]
+Description=OGTLimited Monitoring Agent
+Documentation=https://github.com/theo314/ai--ubuntu-network-metrics-over-tailnet
+After=network.target
+# If this node runs OpenClaw, uncomment:
+# After=network.target openclaw-gateway.service
+# Wants=openclaw-gateway.service
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/ogt-agent
+ExecStart=/home/ubuntu/ogt-agent/venv/bin/python agent.py
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=ogt-agent
+Environment=PYTHONUNBUFFERED=1
+# Override config via env if needed:
+# Environment=AGENT_PORT=9090
+# Environment=AGENT_TOKEN=your-secret-token
+# Environment=AGENT_LABEL=my-bot-name
+
+[Install]
+WantedBy=multi-user.target

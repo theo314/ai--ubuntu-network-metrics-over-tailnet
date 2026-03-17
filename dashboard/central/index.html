@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OGTLimited // Fleet Health</title>
+<style>
+  :root {
+    --bg:     #0a0a0a;
+    --bg2:    #111111;
+    --bg3:    #1a1a1a;
+    --border: #222222;
+    --green:  #00ff88;
+    --green2: #00cc66;
+    --yellow: #ffcc00;
+    --red:    #ff3355;
+    --blue:   #00aaff;
+    --purple: #cc88ff;
+    --dim:    #555555;
+    --text:   #cccccc;
+    --font:   'Courier New', Courier, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 13px;
+    min-height: 100vh;
+    padding: 12px;
+  }
+
+  /* scanlines */
+  body::after {
+    content: '';
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,.05) 2px, rgba(0,0,0,.05) 4px);
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ── Header ── */
+  #header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--green);
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+  .logo      { font-size: 18px; font-weight: bold; color: var(--green); letter-spacing: 4px; }
+  .logo span { color: #fff; }
+  .sub       { font-size: 10px; color: var(--dim); letter-spacing: 6px; text-transform: uppercase; margin-top: 2px; }
+  #hdr-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  #clock     { font-size: 12px; color: var(--green); }
+  #ctrl-row  { display: flex; align-items: center; gap: 10px; }
+  #status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
+  #status-dot.ok  { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  #status-dot.err { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+  #last-updated { font-size: 10px; color: var(--dim); }
+  .btn {
+    background: transparent;
+    border: 1px solid var(--green);
+    color: var(--green);
+    font-family: var(--font);
+    font-size: 11px;
+    padding: 3px 10px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .btn:hover { background: var(--green); color: var(--bg); }
+  #countdown { font-size: 10px; color: var(--dim); }
+
+  /* ── Agent section ── */
+  .agent-section {
+    margin-bottom: 18px;
+    border: 1px solid var(--border);
+    border-top: 2px solid var(--green);
+  }
+  .agent-section.warn  { border-top-color: var(--yellow); }
+  .agent-section.alert { border-top-color: var(--red); }
+  .agent-section.offline { border-top-color: var(--red); opacity: 0.7; }
+
+  .agent-header {
+    background: var(--bg2);
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    user-select: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .agent-header:hover { background: var(--bg3); }
+  .agent-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .agent-dot.online  { background: var(--green); box-shadow: 0 0 5px var(--green); }
+  .agent-dot.offline { background: var(--red);   box-shadow: 0 0 5px var(--red); }
+  .agent-dot.stale   { background: var(--yellow);}
+  .agent-name { font-size: 13px; font-weight: bold; color: var(--green); letter-spacing: 2px; text-transform: uppercase; flex: 1; }
+  .agent-meta { font-size: 10px; color: var(--dim); }
+  .agent-type-badge {
+    font-size: 9px; padding: 1px 6px;
+    border: 1px solid var(--border);
+    color: var(--dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .agent-error { font-size: 10px; color: var(--red); margin-left: 8px; }
+  .collapse-icon { color: var(--dim); font-size: 10px; }
+
+  .agent-body { padding: 10px; }
+  .agent-body.collapsed { display: none; }
+
+  /* ── Card grid inside agent ── */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 10px;
+  }
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-top: 2px solid var(--green);
+    padding: 10px;
+  }
+  .card.warn  { border-top-color: var(--yellow); }
+  .card.alert { border-top-color: var(--red); }
+
+  .card-title {
+    font-size: 10px; color: var(--dim);
+    letter-spacing: 3px; text-transform: uppercase;
+    margin-bottom: 8px;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .card-title::before {
+    content: ''; display: inline-block;
+    width: 3px; height: 10px; background: var(--green);
+  }
+  .card.warn  .card-title::before { background: var(--yellow); }
+  .card.alert .card-title::before { background: var(--red); }
+
+  .metric-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 3px 0; border-bottom: 1px solid #1a1a1a;
+  }
+  .metric-row:last-child { border-bottom: none; }
+  .metric-label { color: var(--dim); font-size: 11px; flex-shrink: 0; }
+  .metric-value { color: var(--text); font-size: 12px; text-align: right; max-width: 60%; word-break: break-all; }
+  .metric-value.green  { color: var(--green); }
+  .metric-value.yellow { color: var(--yellow); }
+  .metric-value.red    { color: var(--red); }
+  .metric-value.blue   { color: var(--blue); }
+  .metric-value.purple { color: var(--purple); }
+
+  .pill {
+    display: inline-block; padding: 1px 7px; border-radius: 2px;
+    font-size: 10px; font-weight: bold; letter-spacing: 1px; text-transform: uppercase;
+  }
+  .pill.ok      { background: #00ff8822; color: var(--green);  border: 1px solid var(--green2); }
+  .pill.warn    { background: #ffcc0022; color: var(--yellow); border: 1px solid var(--yellow); }
+  .pill.offline { background: #ff335522; color: var(--red);    border: 1px solid var(--red); }
+  .pill.dim     { background: #33333322; color: var(--dim);    border: 1px solid var(--border); }
+
+  .bar-wrap { background: var(--bg3); height: 5px; border-radius: 2px; margin: 4px 0 6px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 2px; background: var(--green); transition: width .3s; }
+  .bar-fill.warn  { background: var(--yellow); }
+  .bar-fill.alert { background: var(--red); }
+
+  /* col spans */
+  .c2  { grid-column: span 2; }
+  .c3  { grid-column: span 3; }
+  .c4  { grid-column: span 4; }
+  .c6  { grid-column: span 6; }
+  .c8  { grid-column: span 8; }
+  .c12 { grid-column: span 12; }
+  @media (max-width: 860px) {
+    .c2,.c3,.c4,.c6,.c8,.c12 { grid-column: span 12; }
+  }
+
+  /* activity feed */
+  .feed-item { padding: 4px 0; border-bottom: 1px solid #1a1a1a; display: flex; gap: 8px; }
+  .feed-item:last-child { border-bottom: none; }
+  .feed-ts   { color: var(--dim); font-size: 10px; white-space: nowrap; flex-shrink: 0; }
+  .feed-msg  { color: var(--text); font-size: 11px; word-break: break-word; }
+  .feed-badge { font-size: 9px; padding: 1px 4px; border-radius: 2px; white-space: nowrap; flex-shrink: 0; }
+  .feed-badge.telegram_message { background: #00aaff22; color: var(--blue); }
+  .feed-badge.claude_invoked   { background: #00ff8822; color: var(--green); }
+  .feed-badge.skill_used       { background: #ffcc0022; color: var(--yellow); }
+  .feed-badge.error            { background: #ff335522; color: var(--red); }
+  .feed-badge.service_restart  { background: #ff335522; color: var(--red); }
+  .feed-badge.compaction       { background: #aa00ff22; color: var(--purple); }
+  .feed-badge.default          { background: #33333322; color: var(--dim); }
+
+  .skill-chip {
+    display: inline-block; padding: 2px 7px; margin: 2px;
+    background: var(--bg3); border: 1px solid var(--border);
+    color: var(--text); font-size: 11px; border-radius: 2px;
+  }
+
+  .peer-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; border-bottom: 1px solid #1a1a1a; }
+  .peer-row:last-child { border-bottom: none; }
+  .peer-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .peer-dot.online  { background: var(--green); box-shadow: 0 0 4px var(--green); }
+  .peer-dot.offline { background: var(--red); }
+
+  /* ── Fleet summary bar ── */
+  #fleet-bar {
+    display: flex; gap: 20px; flex-wrap: wrap;
+    background: var(--bg2); border: 1px solid var(--border);
+    padding: 8px 14px; margin-bottom: 14px;
+  }
+  .fleet-stat { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .fleet-stat .val { font-size: 20px; font-weight: bold; color: var(--green); line-height: 1; }
+  .fleet-stat .lbl { font-size: 9px; color: var(--dim); letter-spacing: 2px; text-transform: uppercase; }
+
+  #no-agents {
+    text-align: center; color: var(--dim); padding: 40px;
+    border: 1px dashed var(--border); font-size: 12px; letter-spacing: 2px;
+  }
+
+  #loading {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(10,10,10,.9);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; color: var(--green); letter-spacing: 4px;
+    z-index: 99998;
+  }
+  #loading.hidden { display: none; }
+
+  #error-banner {
+    background: #ff335511; border: 1px solid var(--red); color: var(--red);
+    padding: 8px 12px; margin-bottom: 12px; font-size: 11px; display: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="loading">[ CONNECTING TO FLEET... ]</div>
+
+<div id="header">
+  <div>
+    <div class="logo">OGT<span>Limited</span></div>
+    <div class="sub">AI Fleet // Central Health Monitor</div>
+  </div>
+  <div id="hdr-right">
+    <div id="clock">--:--:-- UTC</div>
+    <div id="ctrl-row">
+      <span id="status-dot"></span>
+      <span id="last-updated">never</span>
+      <button class="btn" onclick="fetchAll()">↻ Refresh</button>
+      <span id="countdown">30s</span>
+    </div>
+  </div>
+</div>
+
+<div id="error-banner"></div>
+
+<!-- Fleet summary -->
+<div id="fleet-bar">
+  <div class="fleet-stat"><div class="val" id="fs-total">—</div><div class="lbl">Agents</div></div>
+  <div class="fleet-stat"><div class="val" id="fs-online">—</div><div class="lbl">Online</div></div>
+  <div class="fleet-stat"><div class="val" id="fs-offline" style="color:var(--red)">—</div><div class="lbl">Offline</div></div>
+  <div class="fleet-stat"><div class="val" id="fs-openclaw">—</div><div class="lbl">OpenClaw</div></div>
+  <div class="fleet-stat"><div class="val" id="fs-claude">—</div><div class="lbl">Claude Active</div></div>
+</div>
+
+<div id="agents-container">
+  <div id="no-agents">[ NO AGENTS CONFIGURED — edit central/agents.json ]</div>
+</div>
+
+<script>
+// ── Helpers ─────────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+function fmt(v, fallback='—') { return v !== null && v !== undefined ? v : fallback; }
+function fmtTs(iso) {
+  if (!iso) return '—';
+  try {
+    const d = new Date(iso);
+    return isNaN(d) ? iso : d.toISOString().replace('T',' ').substring(0,19)+' UTC';
+  } catch { return iso; }
+}
+function ago(iso) {
+  if (!iso) return '—';
+  try {
+    const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+    if (diff < 0)   return 'just now';
+    if (diff < 60)  return diff + 's ago';
+    if (diff < 3600) return Math.floor(diff/60) + 'm ago';
+    if (diff < 86400) return Math.floor(diff/3600) + 'h ago';
+    return Math.floor(diff/86400) + 'd ago';
+  } catch { return iso; }
+}
+function pill(text, cls) { return `<span class="pill ${cls}">${text}</span>`; }
+function pctBarHtml(pct) {
+  const p = Math.min(100, Math.max(0, pct||0));
+  const cls = p>=90?'alert':p>=70?'warn':'';
+  return `<div class="bar-wrap"><div class="bar-fill ${cls}" style="width:${p}%"></div></div>`;
+}
+function feedBadge(type) {
+  const labels = {
+    telegram_message:'TG MSG', telegram_event:'TELEGRAM',
+    claude_invoked:'CLAUDE', claude_event:'CLAUDE',
+    skill_used:'SKILL', service_restart:'RESTART',
+    service_start:'START', service_stop:'STOP',
+    error:'ERROR', compaction:'COMPACT',
+    session_event:'SESSION', gateway_event:'GATEWAY', service_status:'STATUS',
+  };
+  const lbl = labels[type] || (type||'').toUpperCase();
+  return `<span class="feed-badge ${type||'default'}">${lbl}</span>`;
+}
+
+// ── Render per-agent panels ──────────────────────────────────────────────────
+
+function renderAgent(name, agentData) {
+  const m   = agentData.metrics || {};
+  const online  = agentData.online;
+  const stale   = agentData.stale;
+  const label   = agentData.label || name;
+  const type    = agentData.type || 'generic';
+  const lastSeen = agentData.last_seen;
+
+  const dotClass  = !online ? 'offline' : stale ? 'stale' : 'online';
+  const secClass  = !online ? 'offline' : stale ? 'warn' : '';
+  const errorHtml = agentData.error
+    ? `<span class="agent-error">⚠ ${agentData.error}</span>` : '';
+
+  let html = `
+  <div class="agent-section ${secClass}" id="sec-${name}">
+    <div class="agent-header" onclick="toggleAgent('${name}')">
+      <span class="agent-dot ${dotClass}"></span>
+      <span class="agent-name">${label}</span>
+      <span class="agent-type-badge">${type}</span>
+      <span class="agent-meta">last seen ${ago(lastSeen)}</span>
+      ${errorHtml}
+      <span class="collapse-icon" id="ci-${name}">▼</span>
+    </div>
+    <div class="agent-body" id="body-${name}">
+  `;
+
+  if (!online) {
+    html += `<div style="padding:16px;color:var(--red);font-size:12px;letter-spacing:2px">
+      [ AGENT OFFLINE — ${agentData.error || 'no response'} ]
+    </div>`;
+  } else {
+    html += `<div class="grid">`;
+    html += renderService(m.service, type);
+    html += renderTailscale(m.tailscale);
+    html += renderSystem(m.system);
+    if (m.openclaw_session)  html += renderOpenClawSession(m.openclaw_session);
+    if (m.api_health)        html += renderApiHealth(m.api_health);
+    if (m.claude_code)       html += renderClaudeCode(m.claude_code);
+    if (m.skills)            html += renderSkills(m.skills);
+    html += renderActivity(m.activity);
+    html += `</div>`;
+  }
+
+  html += `</div></div>`;
+  return html;
+}
+
+function renderService(s, type) {
+  if (!s) return '';
+  const active = s.active;
+  const http   = s.http_ok;
+  let inner = `
+    <div class="metric-row"><span class="metric-label">systemd</span>
+      <span class="metric-value">${pill(active?'ACTIVE':'INACTIVE', active?'ok':'offline')}</span></div>
+    <div class="metric-row"><span class="metric-label">service</span>
+      <span class="metric-value" style="color:var(--dim);font-size:10px">${s.service_name||'—'}</span></div>
+    <div class="metric-row"><span class="metric-label">restarts</span>
+      <span class="metric-value">${s.restart_count||0}</span></div>
+    <div class="metric-row"><span class="metric-label">last restart</span>
+      <span class="metric-value" style="font-size:10px">${fmtTs(s.last_restart)}</span></div>
+  `;
+  if (type === 'openclaw') {
+    inner += `<div class="metric-row"><span class="metric-label">HTTP /health</span>
+      <span class="metric-value">${pill(http?'OK':'FAIL', http?'ok':'offline')}</span></div>`;
+  }
+  const cardClass = active && (type!=='openclaw' || http) ? '' : !active ? 'alert' : 'warn';
+  return `<div class="card c4 ${cardClass}"><div class="card-title">Service</div>${inner}</div>`;
+}
+
+function renderTailscale(t) {
+  if (!t) return '';
+  const conn = t.connected;
+  let peersHtml = '';
+  if (t.peers && t.peers.length) {
+    peersHtml = (t.peers||[]).slice(0,4).map(p=>
+      `<div class="peer-row">
+        <span class="peer-dot ${p.online?'online':'offline'}"></span>
+        <span style="flex:1;font-size:11px">${p.hostname||'?'}</span>
+        <span style="color:var(--dim);font-size:10px">${p.ip||''}</span>
+      </div>`
+    ).join('');
+  }
+  return `<div class="card c4 ${conn?'':'alert'}">
+    <div class="card-title">Tailscale</div>
+    <div class="metric-row"><span class="metric-label">status</span>
+      <span class="metric-value">${pill(conn?'CONNECTED':'DISCONNECTED', conn?'ok':'offline')}</span></div>
+    <div class="metric-row"><span class="metric-label">IP</span>
+      <span class="metric-value green">${t.tailscale_ip||'—'}</span></div>
+    <div class="metric-row"><span class="metric-label">hostname</span>
+      <span class="metric-value">${t.self_hostname||'—'}</span></div>
+    <div class="metric-row"><span class="metric-label">peers</span>
+      <span class="metric-value">${t.peer_count||0}</span></div>
+    <div style="margin-top:6px">${peersHtml}</div>
+  </div>`;
+}
+
+function renderSystem(s) {
+  if (!s) return '';
+  const cpu  = s.cpu_pct;
+  const ram  = s.ram  || {};
+  const disk = s.disk || {};
+  const net  = s.net  || {};
+  const cpuClass = cpu>=90?'red':cpu>=70?'yellow':'';
+  const ramClass = (ram.pct||0)>=90?'red':(ram.pct||0)>=75?'yellow':'';
+  const diskClass = (disk.pct||0)>=90?'red':(disk.pct||0)>=75?'yellow':'';
+  return `
+  <div class="card c4">
+    <div class="card-title">System</div>
+    <div class="metric-row"><span class="metric-label">uptime</span>
+      <span class="metric-value green">${s.uptime||'—'}</span></div>
+    <div class="metric-row"><span class="metric-label">load avg</span>
+      <span class="metric-value">${s.load_avg||'—'}</span></div>
+    <div class="metric-row"><span class="metric-label">CPU</span>
+      <span class="metric-value ${cpuClass}">${cpu!=null?cpu.toFixed(1)+'%':'—'}</span></div>
+    ${pctBarHtml(cpu)}
+    <div class="metric-row"><span class="metric-label">RAM</span>
+      <span class="metric-value ${ramClass}">${ram.used_mb?ram.used_mb+' / '+ram.total_mb+' MB':'—'}</span></div>
+    ${pctBarHtml(ram.pct)}
+    <div class="metric-row"><span class="metric-label">Disk /</span>
+      <span class="metric-value ${diskClass}">${disk.used_gb?disk.used_gb+' / '+disk.total_gb+' GB':'—'}</span></div>
+    ${pctBarHtml(disk.pct)}
+    <div class="metric-row"><span class="metric-label">net rx/tx</span>
+      <span class="metric-value">${net.rx_mb!=null?net.rx_mb+' / '+net.tx_mb+' MB':'—'}</span></div>
+  </div>`;
+}
+
+function renderOpenClawSession(s) {
+  if (!s) return '';
+  const ctx = parseFloat(s.context_pct) || 0;
+  const ctxClass = ctx>=90?'red':ctx>=70?'yellow':'green';
+  return `
+  <div class="card c4">
+    <div class="card-title">OpenClaw Session</div>
+    <div class="metric-row"><span class="metric-label">bot</span>
+      <span class="metric-value">${pill(s.bot_online?'ONLINE':'OFFLINE', s.bot_online?'ok':'offline')}</span></div>
+    <div class="metric-row"><span class="metric-label">session</span>
+      <span class="metric-value blue" style="font-size:10px">${s.active_session_id?(s.active_session_id.substring(0,16)+'…'):'—'}</span></div>
+    <div class="metric-row"><span class="metric-label">model</span>
+      <span class="metric-value green">${s.model||'—'}</span></div>
+    <div class="metric-row"><span class="metric-label">context</span>
+      <span class="metric-value ${ctxClass}">${s.context_pct!=null?parseFloat(s.context_pct).toFixed(1)+'%':'—'}</span></div>
+    ${pctBarHtml(ctx)}
+    <div class="metric-row"><span class="metric-label">compactions</span>
+      <span class="metric-value">${s.compaction_count||0}</span></div>
+    <div class="metric-row"><span class="metric-label">queue</span>
+      <span class="metric-value">${s.queue_depth||0}</span></div>
+    <div class="metric-row"><span class="metric-label">last msg</span>
+      <span class="metric-value">${ago(s.last_message_ts)}</span></div>
+    <div class="metric-row"><span class="metric-label">msgs today/wk</span>
+      <span class="metric-value green">${s.messages_today||0} / ${s.messages_week||0}</span></div>
+  </div>`;
+}
+
+function renderApiHealth(a) {
+  if (!a) return '';
+  const oai = a.openai    || {};
+  const ant = a.anthropic || {};
+  return `
+  <div class="card c4">
+    <div class="card-title">API Health &amp; Cost</div>
+    <div class="metric-row"><span class="metric-label">OpenAI</span>
+      <span class="metric-value">${pill(oai.stale?'STALE':'OK', oai.stale?'warn':'ok')}</span></div>
+    <div class="metric-row"><span class="metric-label">OAI last call</span>
+      <span class="metric-value">${ago(oai.last_call)}</span></div>
+    <div class="metric-row"><span class="metric-label">OAI cost/day</span>
+      <span class="metric-value green">${oai.daily_cost_usd!=null?'$'+oai.daily_cost_usd.toFixed(4):'—'}</span></div>
+    <div class="metric-row"><span class="metric-label">OAI errors 24h</span>
+      <span class="metric-value ${(oai.error_count_24h||0)>0?'red':''}">${oai.error_count_24h||0}</span></div>
+    <div style="border-top:1px solid #1a1a1a;margin:6px 0"></div>
+    <div class="metric-row"><span class="metric-label">Anthropic</span>
+      <span class="metric-value">${pill(ant.stale?'STALE':'OK', ant.stale?'warn':'ok')}</span></div>
+    <div class="metric-row"><span class="metric-label">ANT last call</span>
+      <span class="metric-value">${ago(ant.last_call)}</span></div>
+    <div class="metric-row"><span class="metric-label">ANT cost/day</span>
+      <span class="metric-value green">${ant.daily_cost_usd!=null?'$'+ant.daily_cost_usd.toFixed(4):'—'}</span></div>
+    <div class="metric-row"><span class="metric-label">last run cost</span>
+      <span class="metric-value">${ant.last_run_cost_usd!=null?'$'+ant.last_run_cost_usd.toFixed(4):'—'}</span></div>
+  </div>`;
+}
+
+function renderClaudeCode(cc) {
+  if (!cc) return '';
+  const running = cc.currently_running;
+  return `
+  <div class="card c4">
+    <div class="card-title">Claude Code</div>
+    <div class="metric-row"><span class="metric-label">running</span>
+      <span class="metric-value">${pill(running?'RUNNING':'IDLE', running?'ok':'dim')}</span></div>
+    <div class="metric-row"><span class="metric-label">last run</span>
+      <span class="metric-value">${ago(cc.last_run_timestamp)}</span></div>
+    <div class="metric-row"><span class="metric-label">session</span>
+      <span class="metric-value blue" style="font-size:10px">${cc.last_session_id?(cc.last_session_id.substring(0,16)+'…'):'—'}</span></div>
+    <div class="metric-row"><span class="metric-label">cwd</span>
+      <span class="metric-value" style="font-size:10px">${cc.last_cwd||'—'}</span></div>
+    <div class="metric-row"><span class="metric-label">sessions</span>
+      <span class="metric-value">${cc.session_count||0}</span></div>
+    <div style="margin-top:6px">
+      <div style="color:var(--dim);font-size:10px;margin-bottom:3px">last prompt</div>
+      <div style="background:var(--bg3);border:1px solid var(--border);padding:4px;font-size:10px;color:#888;max-height:44px;overflow:hidden;word-break:break-word">${cc.last_prompt||'—'}</div>
+    </div>
+  </div>`;
+}
+
+function renderSkills(sk) {
+  if (!sk) return '';
+  const chips = (sk.installed||[]).map(s=>
+    `<span class="skill-chip" title="${s.description||''}">${s.name}</span>`
+  ).join('');
+  return `
+  <div class="card c6">
+    <div class="card-title">Skills (${sk.count||0})</div>
+    <div style="margin-bottom:8px">${chips||'<span style="color:var(--dim);font-size:11px">none found</span>'}</div>
+    <div class="metric-row"><span class="metric-label">last used</span>
+      <span class="metric-value green">${sk.last_used_skill||'—'}</span></div>
+    <div class="metric-row"><span class="metric-label">at</span>
+      <span class="metric-value">${ago(sk.last_used_ts)}</span></div>
+  </div>`;
+}
+
+function renderActivity(events) {
+  if (!events || !events.length) return `
+  <div class="card c12"><div class="card-title">Activity</div>
+    <div style="color:var(--dim);font-size:11px;padding:6px 0">No recent events.</div>
+  </div>`;
+  const rows = events.map(e=>
+    `<div class="feed-item">
+      <span class="feed-ts">${fmtTs(e.timestamp)}</span>
+      ${feedBadge(e.type)}
+      <span class="feed-msg">${e.message}</span>
+    </div>`
+  ).join('');
+  return `<div class="card c12"><div class="card-title">Recent Activity</div>${rows}</div>`;
+}
+
+// ── Fleet summary ────────────────────────────────────────────────────────────
+
+function renderFleet(agents) {
+  const vals   = Object.values(agents);
+  const total  = vals.length;
+  const online = vals.filter(a=>a.online).length;
+  const openclawOnline = vals.filter(a=>a.online && a.type==='openclaw').length;
+  const claudeRunning  = vals.filter(a=>a.online && a.metrics?.claude_code?.currently_running).length;
+
+  $('fs-total').textContent    = total;
+  $('fs-online').textContent   = online;
+  $('fs-offline').textContent  = total - online;
+  $('fs-openclaw').textContent = openclawOnline;
+  $('fs-claude').textContent   = claudeRunning;
+}
+
+// ── Toggle collapse ──────────────────────────────────────────────────────────
+
+const _collapsed = new Set();
+function toggleAgent(name) {
+  const body = $('body-'+name);
+  const icon = $('ci-'+name);
+  if (!body) return;
+  if (_collapsed.has(name)) {
+    _collapsed.delete(name);
+    body.classList.remove('collapsed');
+    if (icon) icon.textContent = '▼';
+  } else {
+    _collapsed.add(name);
+    body.classList.add('collapsed');
+    if (icon) icon.textContent = '▶';
+  }
+}
+
+// ── Main fetch ───────────────────────────────────────────────────────────────
+
+let refreshTimer;
+let countdown = 30;
+
+async function fetchAll() {
+  clearInterval(refreshTimer);
+  const dot = $('status-dot');
+  const errBanner = $('error-banner');
+  if (dot) dot.className = '';
+  errBanner.style.display = 'none';
+
+  try {
+    const resp = await fetch('/api/metrics');
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    const agents = data.agents || {};
+
+    // Fleet summary
+    renderFleet(agents);
+
+    const container = $('agents-container');
+    const noAgents  = $('no-agents');
+
+    if (Object.keys(agents).length === 0) {
+      container.innerHTML = '';
+      container.appendChild(noAgents || document.createElement('div'));
+      if (noAgents) noAgents.style.display = 'block';
+    } else {
+      if (noAgents) noAgents.remove();
+      // Preserve collapse state; re-render each agent
+      for (const [name, agentData] of Object.entries(agents)) {
+        const html = renderAgent(name, agentData);
+        let existing = $('sec-'+name);
+        if (existing) {
+          const tmp = document.createElement('div');
+          tmp.innerHTML = html;
+          const newSec = tmp.firstElementChild;
+          // Restore collapse state
+          if (_collapsed.has(name)) {
+            const body = newSec.querySelector('.agent-body');
+            const icon = newSec.querySelector('.collapse-icon');
+            if (body) body.classList.add('collapsed');
+            if (icon) icon.textContent = '▶';
+          }
+          existing.replaceWith(newSec);
+        } else {
+          const tmp = document.createElement('div');
+          tmp.innerHTML = html;
+          container.appendChild(tmp.firstElementChild);
+        }
+      }
+    }
+
+    $('last-updated').textContent = ago(data.collected_at);
+    if (dot) dot.className = 'ok';
+  } catch(e) {
+    if (dot) dot.className = 'err';
+    errBanner.textContent = 'Failed to fetch: ' + e.message;
+    errBanner.style.display = 'block';
+  }
+
+  $('loading').classList.add('hidden');
+  startCountdown();
+}
+
+function startCountdown() {
+  countdown = 30;
+  clearInterval(refreshTimer);
+  refreshTimer = setInterval(() => {
+    countdown--;
+    $('countdown').textContent = countdown + 's';
+    if (countdown <= 0) fetchAll();
+  }, 1000);
+}
+
+// ── Clock ────────────────────────────────────────────────────────────────────
+setInterval(() => {
+  $('clock').textContent = new Date().toUTCString().split(' ')[4] + ' UTC';
+}, 1000);
+
+fetchAll();
+</script>
+</body>
+</html>

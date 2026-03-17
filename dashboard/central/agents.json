@@ -1,0 +1,14 @@
+{
+  "poll_interval_seconds": 30,
+  "agents": [
+    {
+      "name":    "ogt-openclaw-ec2",
+      "label":   "OpenClaw EC2",
+      "type":    "openclaw",
+      "host":    "REPLACE_WITH_TAILSCALE_IP",
+      "port":    9090,
+      "token":   "",
+      "timeout_seconds": 8
+    }
+  ]
+}
