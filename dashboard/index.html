@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OGTLimited // System Health</title>
+<style>
+  :root {
+    --bg:       #0a0a0a;
+    --bg2:      #111111;
+    --bg3:      #1a1a1a;
+    --border:   #222222;
+    --green:    #00ff88;
+    --green2:   #00cc66;
+    --yellow:   #ffcc00;
+    --red:      #ff3355;
+    --blue:     #00aaff;
+    --dim:      #555555;
+    --text:     #cccccc;
+    --font:     'Courier New', Courier, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 13px;
+    min-height: 100vh;
+    padding: 12px;
+  }
+
+  /* ── Header ── */
+  #header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--green);
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+  #brand { display: flex; flex-direction: column; }
+  #brand .logo {
+    font-size: 18px;
+    font-weight: bold;
+    color: var(--green);
+    letter-spacing: 4px;
+    text-transform: uppercase;
+  }
+  #brand .sub {
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 6px;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+  #header-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  #clock {
+    font-size: 12px;
+    color: var(--green);
+    letter-spacing: 1px;
+  }
+  #refresh-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  #status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--dim);
+    display: inline-block;
+  }
+  #status-dot.ok  { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  #status-dot.err { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+  #last-updated { font-size: 10px; color: var(--dim); }
+  #btn-refresh {
+    background: transparent;
+    border: 1px solid var(--green);
+    color: var(--green);
+    font-family: var(--font);
+    font-size: 11px;
+    padding: 3px 10px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  #btn-refresh:hover { background: var(--green); color: var(--bg); }
+  #countdown { font-size: 10px; color: var(--dim); }
+
+  /* ── Grid ── */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 10px;
+  }
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-top: 2px solid var(--green);
+    padding: 12px;
+  }
+  .card.warn  { border-top-color: var(--yellow); }
+  .card.alert { border-top-color: var(--red); }
+
+  /* ── Card title ── */
+  .card-title {
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .card-title::before {
+    content: '';
+    display: inline-block;
+    width: 3px; height: 10px;
+    background: var(--green);
+  }
+  .card.warn  .card-title::before { background: var(--yellow); }
+  .card.alert .card-title::before { background: var(--red); }
+
+  /* ── Status pill ── */
+  .pill {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 2px;
+    font-size: 10px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .pill.ok     { background: #00ff8822; color: var(--green); border: 1px solid var(--green2); }
+  .pill.warn   { background: #ffcc0022; color: var(--yellow); border: 1px solid var(--yellow); }
+  .pill.offline{ background: #ff335522; color: var(--red);    border: 1px solid var(--red); }
+  .pill.dim    { background: #33333322; color: var(--dim);    border: 1px solid var(--border); }
+
+  /* ── Metric rows ── */
+  .metric-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 3px 0;
+    border-bottom: 1px solid #1a1a1a;
+  }
+  .metric-row:last-child { border-bottom: none; }
+  .metric-label { color: var(--dim); font-size: 11px; }
+  .metric-value { color: var(--text); font-size: 12px; text-align: right; max-width: 55%; word-break: break-all; }
+  .metric-value.green  { color: var(--green); }
+  .metric-value.yellow { color: var(--yellow); }
+  .metric-value.red    { color: var(--red); }
+  .metric-value.blue   { color: var(--blue); }
+
+  /* ── Progress bar ── */
+  .bar-wrap {
+    background: var(--bg3);
+    height: 5px;
+    border-radius: 2px;
+    margin-top: 4px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: var(--green);
+    transition: width 0.4s ease;
+  }
+  .bar-fill.warn { background: var(--yellow); }
+  .bar-fill.alert { background: var(--red); }
+
+  /* ── Activity feed ── */
+  .feed-item {
+    padding: 5px 0;
+    border-bottom: 1px solid #1a1a1a;
+    display: flex;
+    gap: 8px;
+  }
+  .feed-item:last-child { border-bottom: none; }
+  .feed-ts { color: var(--dim); font-size: 10px; white-space: nowrap; flex-shrink: 0; }
+  .feed-msg { color: var(--text); font-size: 11px; word-break: break-word; }
+  .feed-type {
+    font-size: 9px;
+    padding: 1px 4px;
+    border-radius: 2px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .feed-type.telegram_message { background: #00aaff22; color: var(--blue); }
+  .feed-type.claude_invoked   { background: #00ff8822; color: var(--green); }
+  .feed-type.skill_used       { background: #ffcc0022; color: var(--yellow); }
+  .feed-type.error            { background: #ff335522; color: var(--red); }
+  .feed-type.service_restart  { background: #ff335522; color: var(--red); }
+  .feed-type.compaction       { background: #aa00ff22; color: #cc88ff; }
+  .feed-type.default          { background: #33333322; color: var(--dim); }
+
+  /* ── Skills list ── */
+  .skill-chip {
+    display: inline-block;
+    padding: 2px 8px;
+    margin: 2px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 11px;
+    border-radius: 2px;
+  }
+
+  /* ── Peer list ── */
+  .peer-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 0;
+    border-bottom: 1px solid #1a1a1a;
+  }
+  .peer-row:last-child { border-bottom: none; }
+  .peer-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .peer-dot.online  { background: var(--green); box-shadow: 0 0 4px var(--green); }
+  .peer-dot.offline { background: var(--red); }
+  .peer-name { flex: 1; font-size: 11px; }
+  .peer-ip   { color: var(--dim); font-size: 10px; }
+
+  /* ── Col spans ── */
+  .c2  { grid-column: span 2; }
+  .c3  { grid-column: span 3; }
+  .c4  { grid-column: span 4; }
+  .c5  { grid-column: span 5; }
+  .c6  { grid-column: span 6; }
+  .c7  { grid-column: span 7; }
+  .c8  { grid-column: span 8; }
+  .c12 { grid-column: span 12; }
+
+  @media (max-width: 900px) {
+    .c2,.c3,.c4,.c5,.c6,.c7,.c8,.c12 { grid-column: span 12; }
+  }
+
+  /* ── Loading overlay ── */
+  #loading {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(10,10,10,0.88);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    color: var(--green);
+    letter-spacing: 4px;
+    z-index: 999;
+  }
+  #loading.hidden { display: none; }
+
+  /* ── Scan line effect ── */
+  body::after {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.05) 2px,
+      rgba(0,0,0,0.05) 4px
+    );
+    pointer-events: none;
+    z-index: 998;
+  }
+
+  .section-sep {
+    grid-column: span 12;
+    border: none;
+    border-top: 1px solid #1a1a1a;
+    margin: 2px 0;
+  }
+
+  #error-banner {
+    background: #ff335511;
+    border: 1px solid var(--red);
+    color: var(--red);
+    padding: 8px 12px;
+    margin-bottom: 12px;
+    font-size: 11px;
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="loading">[ INITIALISING... ]</div>
+
+<div id="header">
+  <div id="brand">
+    <div class="logo">OGT<span style="color:#fff">Limited</span></div>
+    <div class="sub">AI Stack // System Health</div>
+  </div>
+  <div id="header-right">
+    <div id="clock">--:--:-- UTC</div>
+    <div id="refresh-row">
+      <span id="status-dot"></span>
+      <span id="last-updated">never</span>
+      <button id="btn-refresh" onclick="fetchMetrics()">↻ Refresh</button>
+      <span id="countdown">30s</span>
+    </div>
+  </div>
+</div>
+
+<div id="error-banner" role="alert"></div>
+
+<div class="grid" id="dashboard">
+
+  <!-- ── 1. SERVICE HEALTH ── -->
+  <div class="card c4" id="card-openclaw">
+    <div class="card-title">OpenClaw Gateway</div>
+    <div class="metric-row">
+      <span class="metric-label">systemd</span>
+      <span class="metric-value" id="oc-systemd">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">HTTP /health</span>
+      <span class="metric-value" id="oc-http">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">last restart</span>
+      <span class="metric-value" id="oc-restart">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">restart count</span>
+      <span class="metric-value" id="oc-nrestarts">—</span>
+    </div>
+  </div>
+
+  <div class="card c4" id="card-tailscale">
+    <div class="card-title">Tailscale</div>
+    <div class="metric-row">
+      <span class="metric-label">status</span>
+      <span class="metric-value" id="ts-status">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">tailnet IP</span>
+      <span class="metric-value green" id="ts-ip">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">hostname</span>
+      <span class="metric-value" id="ts-hostname">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">peers</span>
+      <span class="metric-value" id="ts-peers">—</span>
+    </div>
+    <div id="ts-peer-list" style="margin-top:8px;"></div>
+  </div>
+
+  <div class="card c4" id="card-claude">
+    <div class="card-title">Claude Code</div>
+    <div class="metric-row">
+      <span class="metric-label">running now</span>
+      <span class="metric-value" id="cc-running">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">last run</span>
+      <span class="metric-value" id="cc-last-run">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">session ID</span>
+      <span class="metric-value blue" id="cc-session">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">last cwd</span>
+      <span class="metric-value" id="cc-cwd">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">last prompt</span>
+      <span class="metric-value" id="cc-prompt" style="font-size:10px; color:#888;">—</span>
+    </div>
+  </div>
+
+  <hr class="section-sep">
+
+  <!-- ── 2. OPENCLAW / TELEGRAM COMMS ── -->
+  <div class="card c4" id="card-bot">
+    <div class="card-title">Telegram Bot</div>
+    <div class="metric-row">
+      <span class="metric-label">bot status</span>
+      <span class="metric-value" id="bot-status">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">last message</span>
+      <span class="metric-value" id="bot-last-msg">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">msgs today</span>
+      <span class="metric-value green" id="bot-today">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">msgs this week</span>
+      <span class="metric-value" id="bot-week">—</span>
+    </div>
+  </div>
+
+  <div class="card c4" id="card-session">
+    <div class="card-title">OpenClaw Session</div>
+    <div class="metric-row">
+      <span class="metric-label">session ID</span>
+      <span class="metric-value blue" id="ocs-id">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">model</span>
+      <span class="metric-value green" id="ocs-model">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">context window</span>
+      <span class="metric-value" id="ocs-ctx">—</span>
+    </div>
+    <div class="bar-wrap" style="margin: 4px 0 8px;">
+      <div class="bar-fill" id="ocs-ctx-bar" style="width:0%"></div>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">compactions</span>
+      <span class="metric-value" id="ocs-compact">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">queue depth</span>
+      <span class="metric-value" id="ocs-queue">—</span>
+    </div>
+  </div>
+
+  <!-- ── 3. API HEALTH & COST ── -->
+  <div class="card c4" id="card-openai">
+    <div class="card-title">OpenAI API</div>
+    <div class="metric-row">
+      <span class="metric-label">status</span>
+      <span class="metric-value" id="oai-status">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">last call</span>
+      <span class="metric-value" id="oai-last">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">daily cost</span>
+      <span class="metric-value green" id="oai-cost">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">errors (24h)</span>
+      <span class="metric-value" id="oai-errors">—</span>
+    </div>
+  </div>
+
+  <hr class="section-sep">
+
+  <!-- ── 4. SYSTEM RESOURCES ── -->
+  <div class="card c3" id="card-cpu">
+    <div class="card-title">CPU</div>
+    <div class="metric-row">
+      <span class="metric-label">usage</span>
+      <span class="metric-value" id="cpu-pct">—</span>
+    </div>
+    <div class="bar-wrap" style="margin-top:6px;">
+      <div class="bar-fill" id="cpu-bar" style="width:0%"></div>
+    </div>
+    <div class="metric-row" style="margin-top:8px;">
+      <span class="metric-label">load avg</span>
+      <span class="metric-value" id="cpu-load">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">uptime</span>
+      <span class="metric-value green" id="sys-uptime">—</span>
+    </div>
+  </div>
+
+  <div class="card c3" id="card-ram">
+    <div class="card-title">Memory</div>
+    <div class="metric-row">
+      <span class="metric-label">used</span>
+      <span class="metric-value" id="ram-used">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">total</span>
+      <span class="metric-value" id="ram-total">—</span>
+    </div>
+    <div class="bar-wrap" style="margin:6px 0;">
+      <div class="bar-fill" id="ram-bar" style="width:0%"></div>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">free</span>
+      <span class="metric-value green" id="ram-free">—</span>
+    </div>
+  </div>
+
+  <div class="card c3" id="card-disk">
+    <div class="card-title">Disk /</div>
+    <div class="metric-row">
+      <span class="metric-label">used</span>
+      <span class="metric-value" id="disk-used">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">total</span>
+      <span class="metric-value" id="disk-total">—</span>
+    </div>
+    <div class="bar-wrap" style="margin:6px 0;">
+      <div class="bar-fill" id="disk-bar" style="width:0%"></div>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">free</span>
+      <span class="metric-value green" id="disk-free">—</span>
+    </div>
+  </div>
+
+  <div class="card c3" id="card-net">
+    <div class="card-title">Network</div>
+    <div class="metric-row">
+      <span class="metric-label">rx (total)</span>
+      <span class="metric-value green" id="net-rx">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">tx (total)</span>
+      <span class="metric-value" id="net-tx">—</span>
+    </div>
+    <div class="metric-row" style="margin-top:8px;">
+      <span class="metric-label">anthropic API</span>
+      <span class="metric-value" id="ant-status">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">daily cost</span>
+      <span class="metric-value green" id="ant-cost">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">last run cost</span>
+      <span class="metric-value" id="ant-run-cost">—</span>
+    </div>
+  </div>
+
+  <hr class="section-sep">
+
+  <!-- ── 5. SKILLS ── -->
+  <div class="card c5" id="card-skills">
+    <div class="card-title">Installed Skills (<span id="skill-count">0</span>)</div>
+    <div id="skills-chips" style="margin-bottom:8px;"></div>
+    <div class="metric-row">
+      <span class="metric-label">last used</span>
+      <span class="metric-value green" id="skill-last">—</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">last used at</span>
+      <span class="metric-value" id="skill-last-ts">—</span>
+    </div>
+  </div>
+
+  <!-- ── 6. CLAUDE CODE SESSIONS ── -->
+  <div class="card c7" id="card-cc-sessions">
+    <div class="card-title">Claude Code Sessions</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 20px;">
+      <div>
+        <div class="metric-row">
+          <span class="metric-label">session ID</span>
+          <span class="metric-value blue" id="cc2-session">—</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">last run</span>
+          <span class="metric-value" id="cc2-last-run">—</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">working dir</span>
+          <span class="metric-value" id="cc2-cwd">—</span>
+        </div>
+      </div>
+      <div>
+        <div class="metric-row">
+          <span class="metric-label">currently running</span>
+          <span class="metric-value" id="cc2-running">—</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">total sessions</span>
+          <span class="metric-value" id="cc2-count">—</span>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:8px;">
+      <div class="metric-label" style="margin-bottom:4px;">last prompt</div>
+      <div id="cc2-prompt" style="color:#888;font-size:10px;word-break:break-word;padding:4px;background:var(--bg3);border:1px solid var(--border);max-height:50px;overflow:hidden;">—</div>
+    </div>
+  </div>
+
+  <hr class="section-sep">
+
+  <!-- ── 7. ACTIVITY FEED ── -->
+  <div class="card c12" id="card-activity">
+    <div class="card-title">Recent Activity</div>
+    <div id="activity-feed"></div>
+  </div>
+
+</div>
+
+<script>
+  // ── Utils ────────────────────────────────────────────────────────────────
+
+  function fmt_ts(iso) {
+    if (!iso) return '—';
+    try {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return iso;
+      return d.toISOString().replace('T', ' ').substring(0, 19) + ' UTC';
+    } catch { return iso; }
+  }
+
+  function ago(iso) {
+    if (!iso) return '—';
+    try {
+      const now = Date.now();
+      const then = new Date(iso).getTime();
+      if (isNaN(then)) return iso;
+      const diff = Math.floor((now - then) / 1000);
+      if (diff < 60) return `${diff}s ago`;
+      if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
+      if (diff < 86400) return `${Math.floor(diff/3600)}h ago`;
+      return `${Math.floor(diff/86400)}d ago`;
+    } catch { return iso; }
+  }
+
+  function set(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val ?? '—';
+  }
+
+  function pill(text, cls) {
+    return `<span class="pill ${cls}">${text}</span>`;
+  }
+
+  function pct_bar(id, pct) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const p = Math.min(100, Math.max(0, pct || 0));
+    el.style.width = p + '%';
+    el.className = 'bar-fill' + (p >= 90 ? ' alert' : p >= 70 ? ' warn' : '');
+  }
+
+  function set_html(id, html) {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = html;
+  }
+
+  function card_state(id, state) {
+    // state: ok | warn | alert
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.className = 'card ' + (state === 'ok' ? '' : state === 'warn' ? 'warn' : 'alert');
+    // Preserve col class
+  }
+
+  // ── Render functions ─────────────────────────────────────────────────────
+
+  function render_service(d) {
+    const active = d.systemd_active;
+    const http = d.http_ok;
+    set_html('oc-systemd', pill(active ? 'ACTIVE' : 'INACTIVE', active ? 'ok' : 'offline'));
+    set_html('oc-http',    pill(http ? 'OK' : 'FAIL',    http ? 'ok' : 'offline'));
+    set('oc-restart', d.last_restart ? fmt_ts(d.last_restart) : '—');
+    set('oc-nrestarts', d.restart_count ?? '—');
+    card_state('card-openclaw', active && http ? 'ok' : !active ? 'alert' : 'warn');
+  }
+
+  function render_tailscale(d) {
+    set_html('ts-status', pill(d.connected ? 'CONNECTED' : 'DISCONNECTED', d.connected ? 'ok' : 'offline'));
+    set('ts-ip', d.tailscale_ip || '—');
+    set('ts-hostname', d.self_hostname || '—');
+    set('ts-peers', d.peer_count ?? 0);
+    card_state('card-tailscale', d.connected ? 'ok' : 'alert');
+
+    const list = document.getElementById('ts-peer-list');
+    if (list && d.peers && d.peers.length) {
+      list.innerHTML = d.peers.slice(0, 5).map(p =>
+        `<div class="peer-row">
+           <span class="peer-dot ${p.online ? 'online' : 'offline'}"></span>
+           <span class="peer-name">${p.hostname || '?'}</span>
+           <span class="peer-ip">${p.ip || ''}</span>
+         </div>`
+      ).join('');
+    } else if (list) {
+      list.innerHTML = '';
+    }
+  }
+
+  function render_claude(d) {
+    const running = d.currently_running;
+    set_html('cc-running', pill(running ? 'RUNNING' : 'IDLE', running ? 'ok' : 'dim'));
+    set('cc-last-run', ago(d.last_run_timestamp));
+    set('cc-session', d.last_session_id ? d.last_session_id.substring(0, 16) + '…' : '—');
+    set('cc-cwd', d.last_cwd || '—');
+    set('cc-prompt', d.last_prompt || '—');
+    card_state('card-claude', 'ok');
+  }
+
+  function render_bot(s) {
+    set_html('bot-status', pill(s.bot_online ? 'ONLINE' : 'OFFLINE', s.bot_online ? 'ok' : 'offline'));
+    set('bot-last-msg', ago(s.last_message_ts));
+    set('bot-today', s.messages_today ?? 0);
+    set('bot-week', s.messages_week ?? 0);
+    card_state('card-bot', s.bot_online ? 'ok' : 'warn');
+  }
+
+  function render_session(s) {
+    set('ocs-id', s.active_session_id ? s.active_session_id.substring(0, 18) + '…' : '—');
+    set('ocs-model', s.model || '—');
+    const ctx = s.context_pct;
+    if (ctx !== null && ctx !== undefined) {
+      const pct = parseFloat(ctx);
+      set('ocs-ctx', pct.toFixed(1) + '%');
+      pct_bar('ocs-ctx-bar', pct);
+      const ctxEl = document.getElementById('ocs-ctx');
+      if (ctxEl) ctxEl.className = 'metric-value' + (pct >= 90 ? ' red' : pct >= 70 ? ' yellow' : ' green');
+    } else {
+      set('ocs-ctx', '—');
+    }
+    set('ocs-compact', s.compaction_count ?? 0);
+    set('ocs-queue', s.queue_depth ?? 0);
+  }
+
+  function render_api(d) {
+    const oai = d.openai;
+    const ant = d.anthropic;
+
+    set_html('oai-status', pill(oai.stale ? 'STALE' : 'OK', oai.stale ? 'warn' : 'ok'));
+    set('oai-last', ago(oai.last_call));
+    set('oai-cost', oai.daily_cost_usd !== undefined ? `$${oai.daily_cost_usd.toFixed(4)}` : '—');
+    const errEl = document.getElementById('oai-errors');
+    if (errEl) {
+      errEl.textContent = oai.error_count_24h ?? 0;
+      errEl.className = 'metric-value' + (oai.error_count_24h > 0 ? ' red' : '');
+    }
+    card_state('card-openai', oai.stale ? 'warn' : 'ok');
+
+    set_html('ant-status', pill(ant.stale ? 'STALE' : 'OK', ant.stale ? 'warn' : 'ok'));
+    set('ant-cost', ant.daily_cost_usd !== undefined ? `$${ant.daily_cost_usd.toFixed(4)}` : '—');
+    set('ant-run-cost', ant.last_run_cost_usd !== undefined ? `$${ant.last_run_cost_usd.toFixed(4)}` : '—');
+  }
+
+  function render_system(d) {
+    const cpu = d.cpu_pct;
+    if (cpu !== null && cpu !== undefined) {
+      const pctTxt = cpu.toFixed(1) + '%';
+      set('cpu-pct', pctTxt);
+      const cpuEl = document.getElementById('cpu-pct');
+      if (cpuEl) cpuEl.className = 'metric-value' + (cpu >= 90 ? ' red' : cpu >= 70 ? ' yellow' : '');
+      pct_bar('cpu-bar', cpu);
+    }
+    set('cpu-load', d.load_avg || '—');
+    set('sys-uptime', d.uptime || '—');
+    card_state('card-cpu', (cpu || 0) >= 90 ? 'alert' : 'ok');
+
+    const ram = d.ram || {};
+    set('ram-used', ram.used_mb ? `${ram.used_mb} MB` : '—');
+    set('ram-total', ram.total_mb ? `${ram.total_mb} MB` : '—');
+    set('ram-free', ram.free_mb ? `${ram.free_mb} MB` : '—');
+    pct_bar('ram-bar', ram.pct);
+    card_state('card-ram', (ram.pct || 0) >= 90 ? 'alert' : (ram.pct || 0) >= 75 ? 'warn' : 'ok');
+
+    const disk = d.disk || {};
+    set('disk-used', disk.used_gb ? `${disk.used_gb} GB` : '—');
+    set('disk-total', disk.total_gb ? `${disk.total_gb} GB` : '—');
+    set('disk-free', disk.free_gb ? `${disk.free_gb} GB` : '—');
+    pct_bar('disk-bar', disk.pct);
+    card_state('card-disk', (disk.pct || 0) >= 90 ? 'alert' : (disk.pct || 0) >= 75 ? 'warn' : 'ok');
+
+    const net = d.net || {};
+    set('net-rx', net.rx_mb !== undefined ? `${net.rx_mb} MB` : '—');
+    set('net-tx', net.tx_mb !== undefined ? `${net.tx_mb} MB` : '—');
+  }
+
+  function render_skills(d) {
+    set('skill-count', d.count ?? 0);
+    const chips = document.getElementById('skills-chips');
+    if (chips) {
+      chips.innerHTML = (d.installed || []).map(s =>
+        `<span class="skill-chip" title="${s.description || ''}">${s.name}</span>`
+      ).join('');
+    }
+    set('skill-last', d.last_used_skill || '—');
+    set('skill-last-ts', ago(d.last_used_ts));
+  }
+
+  function render_cc_sessions(d) {
+    set('cc2-session', d.last_session_id ? d.last_session_id.substring(0, 20) + '…' : '—');
+    set('cc2-last-run', ago(d.last_run_timestamp));
+    set('cc2-cwd', d.last_cwd || '—');
+    const running = d.currently_running;
+    set_html('cc2-running', pill(running ? 'YES' : 'NO', running ? 'ok' : 'dim'));
+    set('cc2-count', d.session_count ?? '—');
+    set('cc2-prompt', d.last_prompt || '—');
+  }
+
+  function render_activity(events) {
+    const feed = document.getElementById('activity-feed');
+    if (!feed) return;
+    if (!events || events.length === 0) {
+      feed.innerHTML = '<div style="color:var(--dim);font-size:11px;padding:8px 0;">No recent events found.</div>';
+      return;
+    }
+    const type_labels = {
+      telegram_message: 'TG MSG',
+      telegram_event:   'TELEGRAM',
+      claude_invoked:   'CLAUDE',
+      claude_event:     'CLAUDE',
+      skill_used:       'SKILL',
+      service_restart:  'RESTART',
+      service_start:    'START',
+      service_stop:     'STOP',
+      error:            'ERROR',
+      compaction:       'COMPACT',
+      session_event:    'SESSION',
+      gateway_event:    'GATEWAY',
+      service_status:   'STATUS',
+    };
+    feed.innerHTML = events.map(e => {
+      const label = type_labels[e.type] || e.type.toUpperCase();
+      return `<div class="feed-item">
+        <span class="feed-ts">${fmt_ts(e.timestamp)}</span>
+        <span class="feed-type ${e.type || 'default'}">${label}</span>
+        <span class="feed-msg">${e.message}</span>
+      </div>`;
+    }).join('');
+  }
+
+  // ── Main fetch ───────────────────────────────────────────────────────────
+
+  let refreshTimer;
+  let countdown = 30;
+
+  async function fetchMetrics() {
+    clearInterval(refreshTimer);
+    const dot = document.getElementById('status-dot');
+    const loading = document.getElementById('loading');
+    const errBanner = document.getElementById('error-banner');
+    if (dot) dot.className = '';
+    errBanner.style.display = 'none';
+
+    try {
+      const resp = await fetch('/api/metrics');
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+
+      render_service(data.service || {});
+      render_tailscale(data.tailscale || {});
+      render_claude(data.claude_code || {});
+      render_bot(data.openclaw_session || {});
+      render_session(data.openclaw_session || {});
+      render_api(data.api_health || { openai: {}, anthropic: {} });
+      render_system(data.system || {});
+      render_skills(data.skills || {});
+      render_cc_sessions(data.claude_code || {});
+      render_activity(data.activity || []);
+      render_ant_net(data.api_health || {});
+
+      const lastUpdated = document.getElementById('last-updated');
+      if (lastUpdated) lastUpdated.textContent = ago(data.collected_at);
+      if (dot) { dot.className = 'ok'; }
+    } catch(e) {
+      if (dot) dot.className = 'err';
+      errBanner.textContent = 'Failed to fetch metrics: ' + e.message;
+      errBanner.style.display = 'block';
+    }
+
+    if (loading) loading.classList.add('hidden');
+    startCountdown();
+  }
+
+  function render_ant_net(d) {
+    const ant = d.anthropic || {};
+    set_html('ant-status', pill(ant.stale ? 'STALE' : 'OK', ant.stale ? 'warn' : 'ok'));
+    set('ant-cost', ant.daily_cost_usd !== undefined ? `$${ant.daily_cost_usd.toFixed(4)}` : '—');
+    set('ant-run-cost', ant.last_run_cost_usd !== undefined ? `$${ant.last_run_cost_usd.toFixed(4)}` : '—');
+  }
+
+  function startCountdown() {
+    countdown = 30;
+    clearInterval(refreshTimer);
+    refreshTimer = setInterval(() => {
+      countdown--;
+      const el = document.getElementById('countdown');
+      if (el) el.textContent = countdown + 's';
+      if (countdown <= 0) fetchMetrics();
+    }, 1000);
+  }
+
+  // ── Clock ────────────────────────────────────────────────────────────────
+  function updateClock() {
+    const el = document.getElementById('clock');
+    if (el) el.textContent = new Date().toUTCString().split(' ').slice(4, 5)[0] + ' UTC';
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // ── Init ─────────────────────────────────────────────────────────────────
+  fetchMetrics();
+</script>
+</body>
+</html>

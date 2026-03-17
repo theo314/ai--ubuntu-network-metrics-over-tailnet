@@ -1,0 +1,21 @@
+[Unit]
+Description=OGTLimited System Health Dashboard
+Documentation=https://github.com/theo314/ai--ubuntu-network-metrics-over-tailnet
+After=network.target openclaw-gateway.service
+Wants=openclaw-gateway.service
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/agent/dashboard
+ExecStart=/home/ubuntu/agent/dashboard/venv/bin/python server.py
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=ogt-dashboard
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
