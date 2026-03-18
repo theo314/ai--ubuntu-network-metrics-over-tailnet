@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>OGTLimited // Fleet Health</title>
+<title>OGTLimited // Operations</title>
 <style>
   :root {
     --bg:     #0a0a0a;
@@ -232,6 +232,263 @@
     background: #ff335511; border: 1px solid var(--red); color: var(--red);
     padding: 8px 12px; margin-bottom: 12px; font-size: 11px; display: none;
   }
+
+  /* ── Tab navigation ── */
+  #tab-nav {
+    display: flex; gap: 2px; margin-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0;
+  }
+  .tab-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-bottom: none;
+    color: var(--dim);
+    font-family: var(--font);
+    font-size: 11px;
+    padding: 5px 16px;
+    cursor: pointer;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    position: relative;
+    top: 1px;
+  }
+  .tab-btn:hover { color: var(--text); border-color: var(--dim); }
+  .tab-btn.active {
+    border-color: var(--green);
+    color: var(--green);
+    background: var(--bg2);
+  }
+
+  /* ── Board section ── */
+  #board-section { display: none; }
+
+  .board-toolbar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .board-toolbar select {
+    background: var(--bg2); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--font); font-size: 12px;
+    padding: 4px 8px; cursor: pointer; min-width: 180px;
+  }
+  .board-toolbar select:focus { outline: none; border-color: var(--green); }
+
+  /* ── Kanban columns ── */
+  #kanban-board {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    align-items: start;
+  }
+  @media (max-width: 1100px) { #kanban-board { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 700px)  { #kanban-board { grid-template-columns: 1fr; } }
+
+  .kb-col {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--dim);
+    min-height: 200px;
+  }
+  .kb-col.col-proposed  { border-top-color: var(--yellow); }
+  .kb-col.col-backlog   { border-top-color: var(--dim); }
+  .kb-col.col-in_progress { border-top-color: var(--blue); }
+  .kb-col.col-review    { border-top-color: var(--yellow); }
+  .kb-col.col-done      { border-top-color: var(--green); }
+
+  .kb-col-header {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .kb-col-title {
+    font-size: 10px; letter-spacing: 3px; text-transform: uppercase; color: var(--dim);
+  }
+  .kb-col-count {
+    font-size: 10px; color: var(--dim);
+    background: var(--bg3); padding: 1px 6px; border-radius: 10px;
+  }
+  .col-proposed  .kb-col-title { color: var(--yellow); }
+  .col-in_progress .kb-col-title { color: var(--blue); }
+  .col-review    .kb-col-title { color: var(--yellow); }
+  .col-done      .kb-col-title { color: var(--green); }
+
+  .kb-cards { padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+
+  .task-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--dim);
+    padding: 8px 10px;
+    cursor: pointer;
+    transition: border-color .15s;
+  }
+  .task-card:hover { border-color: var(--green); background: #181818; }
+  .task-card.priority-critical { border-left-color: var(--red); }
+  .task-card.priority-high     { border-left-color: var(--yellow); }
+  .task-card.priority-medium   { border-left-color: var(--blue); }
+  .task-card.priority-low      { border-left-color: var(--dim); }
+
+  .task-card-id    { font-size: 9px; color: var(--dim); margin-bottom: 4px; }
+  .task-card-title { font-size: 12px; color: var(--text); margin-bottom: 6px; line-height: 1.4; }
+  .task-card-meta  { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .task-card-footer { display: flex; justify-content: space-between; margin-top: 6px; font-size: 10px; color: var(--dim); }
+
+  .pri-badge {
+    font-size: 9px; padding: 1px 5px; border-radius: 2px; text-transform: uppercase; letter-spacing: 1px;
+  }
+  .pri-badge.critical { background: #ff335522; color: var(--red);    border: 1px solid var(--red); }
+  .pri-badge.high     { background: #ffcc0022; color: var(--yellow); border: 1px solid var(--yellow); }
+  .pri-badge.medium   { background: #00aaff22; color: var(--blue);   border: 1px solid var(--blue); }
+  .pri-badge.low      { background: #33333322; color: var(--dim);    border: 1px solid var(--border); }
+
+  .agent-tag { font-size: 9px; color: var(--dim); background: var(--bg2); padding: 1px 5px; border-radius: 2px; }
+
+  /* col-specific card glow */
+  .col-proposed  .task-card { border-left-color: var(--yellow); }
+  .col-in_progress .task-card.priority-medium { border-left-color: var(--blue); }
+
+  /* approve / reject buttons on cards */
+  .card-actions { display: flex; gap: 6px; margin-top: 8px; }
+  .card-action-btn {
+    flex: 1; font-family: var(--font); font-size: 10px; padding: 3px 0;
+    border: 1px solid; cursor: pointer; background: transparent;
+    text-transform: uppercase; letter-spacing: 1px;
+  }
+  .card-action-btn.approve { border-color: var(--green); color: var(--green); }
+  .card-action-btn.approve:hover { background: var(--green); color: var(--bg); }
+  .card-action-btn.reject  { border-color: var(--red); color: var(--red); }
+  .card-action-btn.reject:hover  { background: var(--red); color: #fff; }
+
+  .kb-empty { color: var(--dim); font-size: 11px; padding: 16px 10px; text-align: center; letter-spacing: 1px; }
+
+  /* ── Board summary bar ── */
+  #board-stats {
+    display: flex; gap: 20px; flex-wrap: wrap;
+    background: var(--bg2); border: 1px solid var(--border);
+    padding: 8px 14px; margin-bottom: 14px;
+  }
+
+  /* ── Task modal ── */
+  #task-modal-overlay {
+    display: none;
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,.85); z-index: 1000;
+    align-items: flex-start; justify-content: center;
+    padding: 40px 16px;
+    overflow-y: auto;
+  }
+  #task-modal-overlay.open { display: flex; }
+  #task-modal {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--green);
+    width: 100%; max-width: 780px;
+    flex-shrink: 0;
+  }
+  #task-modal-header {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: flex-start; gap: 10px;
+  }
+  #task-modal-header .modal-id { color: var(--dim); font-size: 11px; flex-shrink: 0; margin-top: 2px; }
+  #task-modal-header .modal-title { flex: 1; font-size: 15px; color: var(--text); }
+  #task-modal-close {
+    background: none; border: none; color: var(--dim); font-size: 18px;
+    cursor: pointer; padding: 0 4px; flex-shrink: 0;
+  }
+  #task-modal-close:hover { color: var(--red); }
+  #task-modal-meta {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+  }
+  #task-modal-meta select {
+    background: var(--bg3); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--font); font-size: 11px;
+    padding: 3px 6px; cursor: pointer;
+  }
+  #task-modal-body { padding: 14px 16px; }
+  .modal-desc {
+    background: var(--bg3); border: 1px solid var(--border);
+    padding: 10px; font-size: 12px; color: var(--text);
+    margin-bottom: 14px; white-space: pre-wrap; word-break: break-word;
+    min-height: 40px;
+  }
+  .modal-section-title {
+    font-size: 10px; letter-spacing: 3px; color: var(--dim);
+    text-transform: uppercase; margin-bottom: 10px;
+  }
+
+  /* report timeline */
+  .report-entry {
+    border-left: 2px solid var(--border);
+    padding: 0 0 16px 14px;
+    margin-bottom: 0;
+    position: relative;
+  }
+  .report-entry::before {
+    content: '';
+    position: absolute; left: -5px; top: 4px;
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--border);
+  }
+  .report-entry.completion::before { background: var(--green); box-shadow: 0 0 4px var(--green); }
+  .report-entry.progress::before   { background: var(--blue);  box-shadow: 0 0 4px var(--blue); }
+  .report-entry.proposal::before   { background: var(--yellow);}
+  .report-entry.comment::before    { background: var(--dim); }
+
+  .report-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+  .report-type-badge {
+    font-size: 9px; padding: 1px 5px; border-radius: 2px; text-transform: uppercase; letter-spacing: 1px;
+  }
+  .report-type-badge.completion { background: #00ff8822; color: var(--green); border: 1px solid var(--green2); }
+  .report-type-badge.progress   { background: #00aaff22; color: var(--blue);  border: 1px solid var(--blue); }
+  .report-type-badge.proposal   { background: #ffcc0022; color: var(--yellow);border: 1px solid var(--yellow); }
+  .report-type-badge.comment    { background: #33333322; color: var(--dim);   border: 1px solid var(--border); }
+
+  .report-agent { font-size: 10px; color: var(--green); }
+  .report-ts    { font-size: 10px; color: var(--dim); margin-left: auto; }
+  .report-title { font-size: 12px; color: var(--text); font-weight: bold; margin-bottom: 6px; }
+  .report-body  {
+    font-size: 11px; color: #aaa; white-space: pre-wrap; word-break: break-word;
+    background: var(--bg3); border: 1px solid var(--border);
+    padding: 8px 10px; max-height: 300px; overflow-y: auto;
+  }
+
+  /* comment form */
+  #comment-form { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 14px; }
+  #comment-form textarea {
+    width: 100%; background: var(--bg3); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--font); font-size: 12px;
+    padding: 8px; resize: vertical; min-height: 80px;
+  }
+  #comment-form textarea:focus { outline: none; border-color: var(--green); }
+
+  /* new project/task forms */
+  .form-overlay {
+    display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,.85); z-index: 1001;
+    align-items: center; justify-content: center;
+  }
+  .form-overlay.open { display: flex; }
+  .form-box {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-top: 3px solid var(--green);
+    padding: 20px; width: 100%; max-width: 480px;
+  }
+  .form-title { font-size: 12px; letter-spacing: 3px; color: var(--green); text-transform: uppercase; margin-bottom: 14px; }
+  .form-field { margin-bottom: 12px; }
+  .form-field label { display: block; font-size: 10px; color: var(--dim); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 4px; }
+  .form-field input, .form-field textarea, .form-field select {
+    width: 100%; background: var(--bg3); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--font); font-size: 12px; padding: 6px 8px;
+  }
+  .form-field input:focus, .form-field textarea:focus, .form-field select:focus {
+    outline: none; border-color: var(--green);
+  }
+  .form-field textarea { resize: vertical; min-height: 80px; }
+  .form-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
 </style>
 </head>
 <body>
@@ -248,13 +505,21 @@
     <div id="ctrl-row">
       <span id="status-dot"></span>
       <span id="last-updated">never</span>
-      <button class="btn" onclick="fetchAll()">↻ Refresh</button>
+      <button class="btn" id="btn-refresh" onclick="handleRefresh()">↻ Refresh</button>
       <span id="countdown">30s</span>
     </div>
   </div>
 </div>
 
+<div id="tab-nav">
+  <button class="tab-btn active" id="tab-fleet" onclick="switchTab('fleet')">Fleet Health</button>
+  <button class="tab-btn"        id="tab-board" onclick="switchTab('board')">Project Board</button>
+</div>
+
 <div id="error-banner"></div>
+
+<!-- ═══════════════════════════════════════════════════════════════ FLEET TAB -->
+<div id="fleet-section">
 
 <!-- Fleet summary -->
 <div id="fleet-bar">
@@ -267,6 +532,133 @@
 
 <div id="agents-container">
   <div id="no-agents">[ NO AGENTS CONFIGURED — edit central/agents.json ]</div>
+</div>
+
+</div><!-- end #fleet-section -->
+
+<!-- ════════════════════════════════════════════════════════════ PROJECT BOARD -->
+<div id="board-section">
+
+  <div class="board-toolbar">
+    <select id="project-select" onchange="selectProject(this.value)">
+      <option value="">— Select project —</option>
+    </select>
+    <button class="btn" onclick="openNewProjectForm()">+ Project</button>
+    <button class="btn" id="btn-new-task" onclick="openNewTaskForm()" disabled>+ Task</button>
+    <span style="flex:1"></span>
+    <span id="board-updated" style="font-size:10px;color:var(--dim)">—</span>
+  </div>
+
+  <!-- board summary bar -->
+  <div id="board-stats" style="display:none">
+    <div class="fleet-stat"><div class="val" id="bs-proposed" style="color:var(--yellow)">0</div><div class="lbl">Proposed</div></div>
+    <div class="fleet-stat"><div class="val" id="bs-backlog">0</div><div class="lbl">Backlog</div></div>
+    <div class="fleet-stat"><div class="val" id="bs-inprogress" style="color:var(--blue)">0</div><div class="lbl">In Progress</div></div>
+    <div class="fleet-stat"><div class="val" id="bs-review" style="color:var(--yellow)">0</div><div class="lbl">Review</div></div>
+    <div class="fleet-stat"><div class="val" id="bs-done" style="color:var(--green)">0</div><div class="lbl">Done</div></div>
+  </div>
+
+  <div id="kanban-board">
+    <div class="kb-col col-proposed">
+      <div class="kb-col-header"><span class="kb-col-title">Proposed</span><span class="kb-col-count" id="cnt-proposed">0</span></div>
+      <div class="kb-cards" id="col-proposed"></div>
+    </div>
+    <div class="kb-col col-backlog">
+      <div class="kb-col-header"><span class="kb-col-title">Backlog</span><span class="kb-col-count" id="cnt-backlog">0</span></div>
+      <div class="kb-cards" id="col-backlog"></div>
+    </div>
+    <div class="kb-col col-in_progress">
+      <div class="kb-col-header"><span class="kb-col-title">In Progress</span><span class="kb-col-count" id="cnt-in_progress">0</span></div>
+      <div class="kb-cards" id="col-in_progress"></div>
+    </div>
+    <div class="kb-col col-review">
+      <div class="kb-col-header"><span class="kb-col-title">Review</span><span class="kb-col-count" id="cnt-review">0</span></div>
+      <div class="kb-cards" id="col-review"></div>
+    </div>
+    <div class="kb-col col-done">
+      <div class="kb-col-header"><span class="kb-col-title">Done</span><span class="kb-col-count" id="cnt-done">0</span></div>
+      <div class="kb-cards" id="col-done"></div>
+    </div>
+  </div>
+
+</div><!-- end #board-section -->
+
+<!-- ── Task detail modal ── -->
+<div id="task-modal-overlay" onclick="closeModal(event)">
+  <div id="task-modal">
+    <div id="task-modal-header">
+      <span class="modal-id" id="modal-task-id">#—</span>
+      <span class="modal-title" id="modal-task-title">—</span>
+      <button id="task-modal-close" onclick="closeTaskModal()">✕</button>
+    </div>
+    <div id="task-modal-meta">
+      <select id="modal-status-select" onchange="modalMoveTask(this.value)">
+        <option value="proposed">Proposed</option>
+        <option value="backlog">Backlog</option>
+        <option value="in_progress">In Progress</option>
+        <option value="review">Review</option>
+        <option value="done">Done</option>
+      </select>
+      <span id="modal-priority-badge"></span>
+      <span id="modal-agent-tag" class="agent-tag"></span>
+      <span style="font-size:10px;color:var(--dim)">by <span id="modal-created-by">—</span></span>
+      <span style="font-size:10px;color:var(--dim)" id="modal-created-at">—</span>
+    </div>
+    <div id="task-modal-body">
+      <div class="modal-section-title">Description</div>
+      <div class="modal-desc" id="modal-desc">—</div>
+      <div class="modal-section-title">Reports (<span id="modal-report-count">0</span>)</div>
+      <div id="modal-reports"></div>
+      <div id="comment-form">
+        <div class="modal-section-title">Add Comment</div>
+        <div class="form-field">
+          <input id="comment-author" placeholder="Your name / agent" style="width:200px;display:inline-block;margin-right:8px">
+          <input id="comment-title" placeholder="Title (optional)" style="width:220px;display:inline-block">
+        </div>
+        <div class="form-field"><textarea id="comment-body" placeholder="Markdown supported…"></textarea></div>
+        <div class="form-actions">
+          <button class="btn" onclick="submitComment()">Post Comment</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── New project form ── -->
+<div class="form-overlay" id="project-form-overlay" onclick="closeFormOverlay(event,'project-form-overlay')">
+  <div class="form-box" onclick="event.stopPropagation()">
+    <div class="form-title">New Project</div>
+    <div class="form-field"><label>Name</label><input id="pf-name" placeholder="Project name"></div>
+    <div class="form-field"><label>Description</label><textarea id="pf-desc" placeholder="What is this project?"></textarea></div>
+    <div class="form-field"><label>Color</label><input id="pf-color" value="#00ff88" style="width:120px"></div>
+    <div class="form-actions">
+      <button class="btn" style="border-color:var(--dim);color:var(--dim)" onclick="closeFormOverlay(null,'project-form-overlay')">Cancel</button>
+      <button class="btn" onclick="submitNewProject()">Create</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── New task form ── -->
+<div class="form-overlay" id="task-form-overlay" onclick="closeFormOverlay(event,'task-form-overlay')">
+  <div class="form-box" onclick="event.stopPropagation()">
+    <div class="form-title">New Task</div>
+    <div class="form-field"><label>Title</label><input id="tf-title" placeholder="Task title"></div>
+    <div class="form-field"><label>Description</label><textarea id="tf-desc" placeholder="What needs to be done?"></textarea></div>
+    <div class="form-field">
+      <label>Priority</label>
+      <select id="tf-priority">
+        <option value="low">Low</option>
+        <option value="medium" selected>Medium</option>
+        <option value="high">High</option>
+        <option value="critical">Critical</option>
+      </select>
+    </div>
+    <div class="form-field"><label>Assign to (agent / person)</label><input id="tf-assign" placeholder="e.g. ogt-openclaw-ec2"></div>
+    <div class="form-actions">
+      <button class="btn" style="border-color:var(--dim);color:var(--dim)" onclick="closeFormOverlay(null,'task-form-overlay')">Cancel</button>
+      <button class="btn" onclick="submitNewTask()">Create</button>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -580,7 +972,291 @@ function toggleAgent(name) {
   }
 }
 
-// ── Main fetch ───────────────────────────────────────────────────────────────
+// ══════════════════════════════════════════════════════════════════════════════
+// BOARD — state
+// ══════════════════════════════════════════════════════════════════════════════
+let _currentProjectId = null;
+let _currentTaskId    = null;
+let _boardTimer       = null;
+let _boardCountdown   = 30;
+
+// ── Tab switching ─────────────────────────────────────────────────────────────
+let _activeTab = 'fleet';
+function switchTab(tab) {
+  _activeTab = tab;
+  $('fleet-section').style.display = tab === 'fleet' ? '' : 'none';
+  $('board-section').style.display = tab === 'board' ? '' : 'none';
+  $('tab-fleet').className = 'tab-btn' + (tab === 'fleet' ? ' active' : '');
+  $('tab-board').className = 'tab-btn' + (tab === 'board' ? ' active' : '');
+  if (tab === 'board') { loadProjects(); startBoardCountdown(); }
+  else                 { clearInterval(_boardTimer); }
+}
+
+function handleRefresh() {
+  if (_activeTab === 'fleet') fetchAll();
+  else { loadBoard(); }
+}
+
+// ── Projects ──────────────────────────────────────────────────────────────────
+async function loadProjects() {
+  try {
+    const resp = await fetch('/api/board/projects');
+    const projects = await resp.json();
+    const sel = $('project-select');
+    const prev = sel.value;
+    sel.innerHTML = '<option value="">— Select project —</option>';
+    projects.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id; opt.textContent = `${p.name} (${p.task_count||0})`;
+      sel.appendChild(opt);
+    });
+    // Restore selection
+    if (prev && projects.find(p => p.id == prev)) {
+      sel.value = prev;
+    } else if (projects.length === 1) {
+      sel.value = projects[0].id;
+      selectProject(projects[0].id);
+    }
+  } catch(e) { console.error('loadProjects', e); }
+}
+
+function selectProject(id) {
+  _currentProjectId = id ? parseInt(id) : null;
+  $('btn-new-task').disabled = !_currentProjectId;
+  if (_currentProjectId) loadBoard();
+  else clearBoard();
+}
+
+function clearBoard() {
+  ['proposed','backlog','in_progress','review','done'].forEach(s => {
+    const el = $('col-'+s);
+    if (el) el.innerHTML = '<div class="kb-empty">—</div>';
+    const cnt = $('cnt-'+s);
+    if (cnt) cnt.textContent = '0';
+  });
+  $('board-stats').style.display = 'none';
+}
+
+// ── Load & render board ───────────────────────────────────────────────────────
+async function loadBoard() {
+  if (!_currentProjectId) return;
+  try {
+    const resp = await fetch(`/api/board/projects/${_currentProjectId}/tasks`);
+    if (!resp.ok) return;
+    const grouped = await resp.json(); // {proposed:[...], backlog:[...], ...}
+    renderBoard(grouped);
+    $('board-updated').textContent = 'updated ' + ago(new Date().toISOString());
+  } catch(e) { console.error('loadBoard', e); }
+}
+
+function renderBoard(grouped) {
+  const statuses = ['proposed','backlog','in_progress','review','done'];
+  const statLabels = {proposed:'Proposed',backlog:'Backlog',in_progress:'In Progress',review:'Review',done:'Done'};
+  $('board-stats').style.display = '';
+
+  statuses.forEach(s => {
+    const tasks = grouped[s] || [];
+    const col = $('col-'+s);
+    const cnt = $('cnt-'+s);
+    if (cnt) cnt.textContent = tasks.length;
+    // Update summary bar
+    const bsKey = {proposed:'bs-proposed',backlog:'bs-backlog',in_progress:'bs-inprogress',review:'bs-review',done:'bs-done'}[s];
+    if (bsKey && $(bsKey)) $(bsKey).textContent = tasks.length;
+
+    if (!col) return;
+    if (!tasks.length) { col.innerHTML = '<div class="kb-empty">empty</div>'; return; }
+    col.innerHTML = tasks.map(t => renderTaskCard(t, s)).join('');
+  });
+}
+
+function renderTaskCard(t, status) {
+  const priBadge = `<span class="pri-badge ${t.priority}">${t.priority.toUpperCase()}</span>`;
+  const agentTag = t.assigned_to ? `<span class="agent-tag">${esc(t.assigned_to)}</span>` : '';
+  const rptCount = t.report_count ? `<span>${t.report_count} report${t.report_count!=1?'s':''}</span>` : '';
+
+  let actions = '';
+  if (status === 'proposed') {
+    actions = `<div class="card-actions">
+      <button class="card-action-btn approve" onclick="event.stopPropagation();approveTask(${t.id})">✓ Approve</button>
+      <button class="card-action-btn reject"  onclick="event.stopPropagation();rejectTask(${t.id})">✕ Reject</button>
+    </div>`;
+  } else if (status === 'review') {
+    actions = `<div class="card-actions">
+      <button class="card-action-btn approve" onclick="event.stopPropagation();approveTask(${t.id})">✓ Accept → Done</button>
+    </div>`;
+  }
+
+  return `<div class="task-card priority-${t.priority}" onclick="openTask(${t.id})">
+    <div class="task-card-id">#${String(t.id).padStart(3,'0')}</div>
+    <div class="task-card-title">${esc(t.title)}</div>
+    <div class="task-card-meta">${priBadge}${agentTag}</div>
+    <div class="task-card-footer">
+      <span>${ago(t.updated_at)}</span>
+      ${rptCount}
+    </div>
+    ${actions}
+  </div>`;
+}
+
+// ── Task modal ────────────────────────────────────────────────────────────────
+async function openTask(id) {
+  _currentTaskId = id;
+  try {
+    const [reports, grouped] = await Promise.all([
+      fetch(`/api/board/tasks/${id}/reports`).then(r => r.json()),
+      fetch(`/api/board/projects/${_currentProjectId}/tasks`).then(r => r.json()),
+    ]);
+    let task = null;
+    for (const tasks of Object.values(grouped)) {
+      task = tasks.find(t => t.id === id);
+      if (task) break;
+    }
+    if (!task) return;
+
+    $('modal-task-id').textContent    = '#' + String(task.id).padStart(3,'0');
+    $('modal-task-title').textContent = task.title;
+    $('modal-status-select').value    = task.status;
+    $('modal-priority-badge').innerHTML = `<span class="pri-badge ${task.priority}">${task.priority.toUpperCase()}</span>`;
+    $('modal-agent-tag').textContent  = task.assigned_to || '';
+    $('modal-created-by').textContent = task.created_by  || '—';
+    $('modal-created-at').textContent = fmtTs(task.created_at);
+    $('modal-desc').textContent       = task.description || '(no description)';
+
+    // reports already fetched above
+    $('modal-report-count').textContent = reports.length;
+    $('modal-reports').innerHTML = reports.length
+      ? reports.map(renderReport).join('')
+      : '<div style="color:var(--dim);font-size:11px;padding:8px 0">No reports yet.</div>';
+
+    $('task-modal-overlay').classList.add('open');
+  } catch(e) { console.error('openTask', e); }
+}
+
+function renderReport(r) {
+  return `<div class="report-entry ${r.report_type}">
+    <div class="report-header">
+      <span class="report-type-badge ${r.report_type}">${r.report_type.toUpperCase()}</span>
+      <span class="report-agent">${esc(r.agent)}</span>
+      <span class="report-ts">${fmtTs(r.created_at)}</span>
+    </div>
+    ${r.title ? `<div class="report-title">${esc(r.title)}</div>` : ''}
+    ${r.body  ? `<pre class="report-body">${esc(r.body)}</pre>` : ''}
+  </div>`;
+}
+
+function closeTaskModal() {
+  $('task-modal-overlay').classList.remove('open');
+  _currentTaskId = null;
+  loadBoard();
+}
+
+function closeModal(e) {
+  if (e.target === $('task-modal-overlay')) closeTaskModal();
+}
+
+async function modalMoveTask(newStatus) {
+  if (!_currentTaskId) return;
+  await fetch(`/api/board/tasks/${_currentTaskId}`, {
+    method: 'PUT', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({status: newStatus}),
+  });
+  loadBoard();
+}
+
+async function approveTask(id) {
+  await fetch(`/api/board/tasks/${id}/approve`, {method:'POST'});
+  loadBoard();
+  if (_currentTaskId === id) {
+    // Refresh modal if open
+    openTask(id);
+  }
+}
+
+async function rejectTask(id) {
+  if (!confirm('Delete this proposed task?')) return;
+  await fetch(`/api/board/tasks/${id}`, {method:'DELETE'});
+  loadBoard();
+}
+
+async function submitComment() {
+  if (!_currentTaskId) return;
+  const author = $('comment-author').value.trim() || 'human';
+  const title  = $('comment-title').value.trim();
+  const body   = $('comment-body').value.trim();
+  if (!body) return;
+  await fetch(`/api/board/tasks/${_currentTaskId}/reports`, {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({agent: author, report_type: 'comment', title, body}),
+  });
+  $('comment-author').value = '';
+  $('comment-title').value  = '';
+  $('comment-body').value   = '';
+  openTask(_currentTaskId);
+}
+
+// ── Project form ──────────────────────────────────────────────────────────────
+function openNewProjectForm() {
+  $('pf-name').value = ''; $('pf-desc').value = ''; $('pf-color').value = '#00ff88';
+  $('project-form-overlay').classList.add('open');
+}
+async function submitNewProject() {
+  const name = $('pf-name').value.trim();
+  if (!name) return;
+  const resp = await fetch('/api/board/projects', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({name, description: $('pf-desc').value.trim(), color: $('pf-color').value}),
+  });
+  $('project-form-overlay').classList.remove('open');
+  const proj = await resp.json();
+  await loadProjects();
+  $('project-select').value = proj.id;
+  selectProject(proj.id);
+}
+
+// ── Task form ─────────────────────────────────────────────────────────────────
+function openNewTaskForm() {
+  $('tf-title').value = ''; $('tf-desc').value = '';
+  $('tf-priority').value = 'medium'; $('tf-assign').value = '';
+  $('task-form-overlay').classList.add('open');
+}
+async function submitNewTask() {
+  const title = $('tf-title').value.trim();
+  if (!title || !_currentProjectId) return;
+  await fetch(`/api/board/projects/${_currentProjectId}/tasks`, {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({
+      title, description: $('tf-desc').value.trim(),
+      priority: $('tf-priority').value,
+      assigned_to: $('tf-assign').value.trim(),
+      created_by: 'human', status: 'backlog',
+    }),
+  });
+  $('task-form-overlay').classList.remove('open');
+  loadBoard();
+}
+
+function closeFormOverlay(e, id) {
+  if (!e || e.target === $(id)) $(id).classList.remove('open');
+}
+
+// ── Board auto-refresh ────────────────────────────────────────────────────────
+function startBoardCountdown() {
+  clearInterval(_boardTimer);
+  _boardCountdown = 30;
+  _boardTimer = setInterval(() => {
+    _boardCountdown--;
+    if (_boardCountdown <= 0) { _boardCountdown = 30; loadBoard(); }
+  }, 1000);
+}
+
+// ── Escape helper ─────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// FLEET — Main fetch
+// ══════════════════════════════════════════════════════════════════════════════
 
 let refreshTimer;
 let countdown = 30;
@@ -661,6 +1337,10 @@ setInterval(() => {
   $('clock').textContent = new Date().toUTCString().split(' ')[4] + ' UTC';
 }, 1000);
 
+// ── Init ─────────────────────────────────────────────────────────────────────
+// Ensure fleet section visible by default
+$('fleet-section').style.display = '';
+$('board-section').style.display = 'none';
 fetchAll();
 </script>
 </body>

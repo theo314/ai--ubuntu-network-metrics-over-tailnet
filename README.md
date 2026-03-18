@@ -147,17 +147,70 @@ journalctl -u ogt-agent -f
 
 ## API Endpoints
 
-### Central hub
+### Fleet (central hub)
 | Endpoint | Description |
 |---|---|
-| `GET /` | Dashboard UI |
-| `GET /api/metrics` | All agents aggregated (used by frontend) |
+| `GET /` | Dashboard UI (tabbed: Fleet Health + Project Board) |
+| `GET /api/metrics` | All agents aggregated |
 | `GET /api/agents` | Agent list + online status |
 | `GET /api/agents/{name}` | Single agent metrics |
 | `POST /api/refresh` | Force immediate poll |
 
-### Agent
+### Project Board
+| Endpoint | Description |
+|---|---|
+| `GET /api/board/projects` | List all projects |
+| `POST /api/board/projects` | Create project `{name, description?, color?}` |
+| `DELETE /api/board/projects/{id}` | Delete project + tasks |
+| `GET /api/board/projects/{id}/tasks` | Tasks grouped by status column |
+| `POST /api/board/projects/{id}/tasks` | Create task (human) |
+| `PUT /api/board/tasks/{id}` | Update task (move status, edit fields) |
+| `DELETE /api/board/tasks/{id}` | Delete task |
+| `POST /api/board/tasks/{id}/approve` | Approve: proposed→backlog, review→done |
+| `GET /api/board/tasks/{id}/reports` | Reports for a task |
+| `POST /api/board/tasks/{id}/reports` | Post report — `completion` auto-moves to review |
+| `POST /api/bot/task` | Bot shortcut: propose or create a task |
+
+### Bot API quick reference
+
+```bash
+# Propose work (appears in PROPOSED column for human approval)
+curl -X POST http://<central>:8080/api/bot/task \
+  -H 'Content-Type: application/json' \
+  -d '{"project_id":1,"title":"Add retry logic","priority":"high","agent":"ogt-openclaw-ec2","proposed":true}'
+
+# Post a progress update
+curl -X POST http://<central>:8080/api/board/tasks/42/reports \
+  -H 'Content-Type: application/json' \
+  -d '{"agent":"ogt-openclaw-ec2","report_type":"progress","title":"Retry implemented","body":"## Done\n- Exponential backoff added\n\n## Next\n- Deploy to staging"}'
+
+# Submit completion report (auto-moves task → REVIEW for human approval)
+curl -X POST http://<central>:8080/api/board/tasks/42/reports \
+  -H 'Content-Type: application/json' \
+  -d '{"agent":"ogt-openclaw-ec2","report_type":"completion","title":"Retry deployed","body":"## Summary\n...\n## Files changed\n- skills/web-search/search.py"}'
+```
+
+### Agent (per monitored machine)
 | Endpoint | Description |
 |---|---|
 | `GET /health` | Liveness check (no auth required) |
 | `GET /metrics` | All local metrics |
+
+---
+
+## Project Board Workflow
+
+```
+Bot proposes task  →  PROPOSED  →  Human approves  →  BACKLOG
+                                 Human rejects   →  (deleted)
+
+Human assigns  →  IN PROGRESS  →  Bot posts completion report  →  REVIEW
+                                                                      ↓
+                                                          Human accepts  →  DONE
+```
+
+**Report types:**
+- `proposal` — auto-created when a bot calls `/api/bot/task`
+- `progress` — bot posts an update (task stays in current column)
+- `completion` — bot signals work is done (task auto-moves to REVIEW)
+- `comment` — human or bot adds a note (no status change)
